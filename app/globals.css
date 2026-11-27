@@ -2,14 +2,63 @@
 @tailwind components;
 @tailwind utilities;
 
-html,
-*{
-  font-family: var(--font-maven-pro), ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+html {
   scroll-behavior: smooth;
+  /* Native feel on phones: no gray tap flash, no font inflation in landscape. */
+  -webkit-tap-highlight-color: transparent;
+  -webkit-text-size-adjust: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+/* iOS zooms into any input under 16px and never zooms back out. */
+input,
+textarea,
+select {
+  font-size: 16px;
+}
+/* Fire taps immediately (no double-tap-zoom wait) and don't select control labels on long-press. */
+button,
+a,
+[role="button"] {
+  touch-action: manipulation;
+}
+button,
+[role="button"] {
+  -webkit-user-select: none;
+  user-select: none;
+}
+:focus-visible {
+  outline: 2px solid #147446;
+  outline-offset: 2px;
 }
 body {
   padding: 0;
   margin: 0;
+  background: #FFFFFF;
+  color: #0E1F18;
+  font-family: var(--font-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+@layer components {
+  /* Shared horizontal gutter: sections span the full width and use this edge. */
+  .page-x {
+    @apply px-5 sm:px-8 lg:px-14 2xl:px-20;
+  }
+  /* Small pill label that opens a section ("Shop by category"). */
+  .eyebrow {
+    @apply inline-flex items-center gap-2 rounded-full bg-brand-50 px-3.5 py-1.5 text-[13px] font-semibold text-brand-700;
+  }
+}
+/* Tailwind preflight is disabled (see tailwind.config.js); Chakra's reset
+   doesn't clear list bullets, so restore that bit here. */
+ol,
+ul,
+menu {
+  list-style: none;
 }
 .active {
   color: #0881DE;

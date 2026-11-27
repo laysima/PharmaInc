@@ -1,256 +1,118 @@
 "use client";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import {
-  Text,
-  Input,
-  Box,
-  Grid,
-  GridItem,
-  IconButton,
-  FormControl,
-  FormLabel,
-  FormErrorMessage,
-  FormHelperText,
-  Button,
-  Link,
-  Flex,
-  Center,
-  Heading,
-  Divider,
-  InputRightElement,
-  InputGroup,
-  Image,
-  useToast
-} from "@chakra-ui/react";
-import { FaAngleRight, FaArrowRight } from "react-icons/fa";
-import { BsEye, BsEyeSlash } from "react-icons/bs";
-// import Link from 'next/link'
 import { useState } from "react";
 import NextLink from "next/link";
-import React from "react";
-import { SignupSchema, SignupType } from "@/app/lib/schemas";
-import { Controller } from 'react-hook-form';
-import { SignInUser } from "@/app/lib/api-client";
 import { useRouter } from "next/navigation";
+import { useToast } from "@chakra-ui/react";
+import { Controller, useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { FiEye, FiEyeOff } from "react-icons/fi";
+import { SignupSchema, SignupType } from "@/app/lib/schemas";
+import { SignInUser } from "@/app/lib/api-client";
+import AuthShell from "@/app/components/AuthShell";
+import { btn, field } from "@/app/components/ui/kit";
+
+type FieldName = keyof SignupType;
+
+const fields: { name: FieldName; label: string; type: string; autoComplete: string; placeholder: string }[] = [
+  { name: "name", label: "Full name", type: "text", autoComplete: "name", placeholder: "Ama Mensah" },
+  { name: "email", label: "Email", type: "email", autoComplete: "email", placeholder: "you@email.com" },
+  { name: "password", label: "Password", type: "password", autoComplete: "new-password", placeholder: "At least 6 characters" },
+  { name: "confirmPassword", label: "Confirm password", type: "password", autoComplete: "new-password", placeholder: "Repeat your password" },
+];
 
 const Signup = () => {
-  const [show, setShow] = React.useState(false);
-  const [loading, setLoading] = React.useState(false);
-  const handleClick = () => setShow(!show);
-  const router = useRouter()
-  const toast = useToast()
-
-  
+  const [show, setShow] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const router = useRouter();
+  const toast = useToast();
 
   const {
-    control, 
+    control,
     handleSubmit,
     formState: { errors },
-  } = useForm<SignupType>({
-    resolver:zodResolver(SignupSchema)
-  })
+  } = useForm<SignupType>({ resolver: zodResolver(SignupSchema) });
 
-  const onSubmit = async (payload:SignupType) => {
-    setLoading(true)
+  const onSubmit = async (payload: SignupType) => {
+    setLoading(true);
     try {
       await SignInUser(payload).then(() => {
-       router.push('/login')
-      })
-      toast({
-       title: 'Success',
-       status: 'success',
-       isClosable: true,
-     })
-     }
-     catch (e:any) {
-       toast({
-         title: e.message,
-         status: 'error',
-         isClosable: true,
-       })
-     }
-     finally {
-       setLoading(false)
-     }
-  }
+        router.push("/login");
+      });
+      toast({ title: "Account created — please log in", status: "success", isClosable: true });
+    } catch (e: any) {
+      toast({ title: e.message, status: "error", isClosable: true });
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
-    <Box
-      bgImage={"url('/hexagon.jpg')"}
-      width={"full"}
-      minHeight={"100vh"} // Ensure the box takes at least full viewport height
-      bgSize={"cover"}
-      objectFit={"cover"}
-      bgRepeat={"no-repeat"}
-      py={10} // Add vertical padding
+    <AuthShell
+      title="Create your account"
+      subtitle="Join PharmaInc to order medicines and get same-day delivery."
+      image="/images/family-counter.jpg"
     >
-      <Flex justify={"center"} w={"full"} h={"full"} align={"center"}>
-        <FormControl
-          w={"30rem"}
-          boxShadow={"1px 1px 8px 5px #EAEFF2, 0 0 10px #EAEFF2"}
-          p={"62px 28px"}
-          borderRadius={7}
-          bg={"white"} // Add background color to the form
-          my={10} // Add vertical margin
-        >
-          <Flex textAlign={"center"} direction={"column"} gap={1}>
-            <Text
-              fontWeight={500}
-              color={"#0881DE"}
-              fontSize={"3xl"}
-            >
-              Sign Up
-            </Text>
-            <Flex justify={"center"} mt={5}>
-              <Text> Already have An Account? </Text>
-              <Link
-                as={NextLink}
-                href="/login"
-                _hover={{
-                  color: "#0881DE",
-                  transition: "0.5s",
-                  cursor: "pointer",
-                }}
-              >
-                <Text>Login</Text>
-              </Link>
-            </Flex>
-          </Flex>
-
-          <Flex mt={10} direction={"column"} w={"full"} align={"center"}>
-            <Flex direction={"column"} align={"start"} w={"full"}>
-              <FormLabel>Name</FormLabel>
-              <Controller
-              control={control}
-              name='name'
-              render={({ field }) => (
-                <Input
-                variant={'flushed'} bg={'#F0F8FF'}
-                borderRadius={0}
-                type="name"
-                value={field.value}
-                onChange={(e) => field.onChange(e.target.value)}
-              />
-              )}
-              /> 
-               <FormHelperText color={errors.name? 'red' : ''}>
-                { errors.name ? errors.name.message: 'Please Enter Your Required name'}
-                </FormHelperText>
-            </Flex>
-          </Flex>
-
-          <Flex mt={5} direction={"column"} w={"full"} align={"center"}>
-            <Flex direction={"column"} align={"start"} w={"full"}>
-              <FormLabel>Email</FormLabel>
-              <Controller
-              control={control}
-              name='email'
-              render={({ field }) => (
-                <Input
-                variant={'flushed'} bg={'#F0F8FF'}
-                borderRadius={0}
-                type="email"
-                value={field.value}
-                onChange={(e) => field.onChange(e.target.value)}
-              />
-              )}
-              />
-      
-               <FormHelperText color={errors.email? 'red' : ''}>
-                { errors.email ? errors.email.message: 'Please Enter Your Email'}
-                </FormHelperText>
-            </Flex>
-          </Flex>
-
-          <Flex mt={5} direction={"column"} w={"full"} align={"center"}>
-            <Flex direction={"column"} align={"start"} w={"full"}>
-              <FormLabel>Password</FormLabel>
-              <InputGroup size="md">
+      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-5">
+        {fields.map((fd) => {
+          const isPassword = fd.type === "password";
+          const error = errors[fd.name];
+          return (
+            <div key={fd.name}>
+              <label htmlFor={fd.name} className={field.label}>
+                {fd.label}
+              </label>
+              <div className="relative">
                 <Controller
-                control={control}
-                name={"password"}
-                render={({field}) => (
-                  <Input
-                  variant={'flushed'} bg={'#F0F8FF'}
-                  borderRadius={0}
-                    pr="4.5rem"
-                    type={show ? "text" : "password"}
-                    value={field.value}
-                    onChange={(e) => field.onChange(e.target.value)}
-                  />
-                )}
-                
+                  control={control}
+                  name={fd.name}
+                  render={({ field: f }) => (
+                    <input
+                      id={fd.name}
+                      type={isPassword && show ? "text" : fd.type}
+                      autoComplete={fd.autoComplete}
+                      placeholder={fd.placeholder}
+                      aria-invalid={!!error}
+                      aria-describedby={error ? `${fd.name}-error` : undefined}
+                      value={f.value ?? ""}
+                      onChange={(e) => f.onChange(e.target.value)}
+                      onBlur={f.onBlur}
+                      className={`${field.input} ${isPassword ? "pr-14" : ""}`}
+                    />
+                  )}
                 />
-                <InputRightElement width="4.5rem">
+                {isPassword && (
                   <button
-                    style={{
-                      height: "1.75rem",
-                      fontSize: "m",
-                      backgroundColor: "none",
-                    }}
-                    onClick={handleClick}
+                    type="button"
+                    onClick={() => setShow((s) => !s)}
+                    aria-label={show ? "Hide passwords" : "Show passwords"}
+                    className="absolute right-1 top-1/2 grid h-10 w-10 -translate-y-1/2 place-items-center rounded-full text-ink-soft hover:bg-brand-50"
                   >
-                    {show ? <BsEye /> : <BsEyeSlash />}
+                    {show ? <FiEyeOff aria-hidden /> : <FiEye aria-hidden />}
                   </button>
-                </InputRightElement>
-              </InputGroup>
-              <FormHelperText color={errors.password? 'red' : ''}>
-                { errors.password ? errors.password.message: 'Please Enter Your Password'}
-                </FormHelperText>
-              </Flex>
-          </Flex>
-
-          <Flex mt={5} direction={"column"} w={"full"} align={"center"}>
-            <Flex direction={"column"} align={"start"} w={"full"}>
-              <FormLabel>Confirm Password</FormLabel>
-              <InputGroup size="md">
-                <Controller
-                control={control}
-                name={"confirmPassword"}
-                render={({field}) => (
-                  <Input
-                  variant={'flushed'} bg={'#F0F8FF'}
-                  borderRadius={0}
-                    pr="4.5rem"
-                    type={show ? "text" : "password"}
-                    value={field.value}
-                    onChange={(e) => field.onChange(e.target.value)}
-                  />
                 )}
-                
-                />
-                <InputRightElement width="4.5rem">
-                  <button
-                    style={{
-                      height: "1.75rem",
-                      fontSize: "m",
-                      backgroundColor: "none",
-                    }}
-                    onClick={handleClick}
-                  >
-                    {show ? <BsEye /> : <BsEyeSlash />}
-                  </button>
-                </InputRightElement>
-              </InputGroup>
-              <FormHelperText color={errors.confirmPassword? 'red' : ''}>
-                { errors.confirmPassword ? errors.confirmPassword.message: 'Please confirm your password'}
-                </FormHelperText>
-            </Flex>
-          </Flex>
+              </div>
+              {error && (
+                <p id={`${fd.name}-error`} role="alert" className={field.error}>
+                  {error.message}
+                </p>
+              )}
+            </div>
+          );
+        })}
 
-          <Flex justify={"center"} mt={10}>
-            <Button
-            onClick={handleSubmit(onSubmit)}
-            isLoading={loading}
-            colorScheme="blue"
-            >
-              {loading? 'Signing Up.....':  "Sign Up"}
-            </Button>
-          </Flex>
-        </FormControl>
-      </Flex>
-    </Box>
+        <button type="submit" disabled={loading} className={`${btn.primary} h-14 w-full text-[16px]`}>
+          {loading && <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
+          {loading ? "Creating account…" : "Create account"}
+        </button>
+      </form>
+
+      <p className="mt-8 text-center text-[15px] text-ink-soft">
+        Already have an account?{" "}
+        <NextLink href="/login" className="inline-block py-3 font-semibold text-brand-700 hover:underline">
+          Log in
+        </NextLink>
+      </p>
+    </AuthShell>
   );
 };
 

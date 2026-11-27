@@ -1,8 +1,7 @@
 "use client";
 
-import { Button, IconButton } from "@chakra-ui/react";
 import dynamic from "next/dynamic";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { HiOutlineChatBubbleLeftRight } from "react-icons/hi2";
 
 const Chatbot = dynamic(() => import("./Chatbot"), {
@@ -12,38 +11,34 @@ const Chatbot = dynamic(() => import("./Chatbot"), {
 
 export default function ChatbotLauncher({
   floating = false,
+  className = "",
+  children = "Ask the health assistant",
 }: {
   floating?: boolean;
+  className?: string;
+  children?: ReactNode;
 }) {
-  const [isLoaded, setIsLoaded] = useState(false);
+  // Bumped on every click: remounting the drawer re-opens it after it was closed.
+  const [openCount, setOpenCount] = useState(0);
+  const open = () => setOpenCount((c) => c + 1);
 
   return (
     <>
       {floating ? (
-        <IconButton
-          aria-label="Open healthcare chatbot"
-          icon={<HiOutlineChatBubbleLeftRight />}
-          colorScheme="blue"
-          onClick={() => setIsLoaded(true)}
-          position="fixed"
-          bottom="80px"
-          right="20px"
-          zIndex="50"
-          borderRadius="50%"
-          size="lg"
-        />
-      ) : (
-        <Button
-          onClick={() => setIsLoaded(true)}
-          colorScheme="blue"
-          variant="outline"
-          borderRadius={5}
+        <button
+          aria-label="Open health assistant"
+          onClick={open}
+          className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-5 z-50 grid h-14 w-14 place-items-center rounded-full bg-brand-600 text-2xl text-white shadow-float transition-transform duration-150 ease-out active:scale-[0.95]"
         >
-          Chat With A HealthCare Bot
-        </Button>
+          <HiOutlineChatBubbleLeftRight aria-hidden />
+        </button>
+      ) : (
+        <button onClick={open} className={className}>
+          {children}
+        </button>
       )}
 
-      {isLoaded && <Chatbot autoOpen showLaunchers={false} />}
+      {openCount > 0 && <Chatbot key={openCount} autoOpen showLaunchers={false} />}
     </>
   );
 }

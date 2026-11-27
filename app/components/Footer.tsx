@@ -1,49 +1,45 @@
 "use client";
 import { useEffect, useState } from "react";
 import NextLink from "next/link";
-import {
-  FaArrowUp,
-  FaFacebookF,
-  FaInstagram,
-  FaTwitter,
-  FaYoutube,
-} from "react-icons/fa";
-import { FiArrowRight } from "react-icons/fi";
+import Image from "next/image";
+import { FiArrowUp, FiMapPin, FiClock } from "react-icons/fi";
+import { FaFacebookF, FaInstagram, FaXTwitter, FaYoutube } from "react-icons/fa6";
 import ChatbotLauncher from "./ChatbotLauncher";
 
 const linkColumns = [
   {
+    title: "Shop",
+    links: [
+      { label: "Pain relief", href: "/shop?q=Pain%20relief" },
+      { label: "Cough & cold", href: "/shop?q=Cough" },
+      { label: "Vitamins", href: "/shop?q=Vitamins" },
+      { label: "Skin care", href: "/shop?q=Skin%20care" },
+      { label: "All products", href: "/shop" },
+    ],
+  },
+  {
     title: "Company",
     links: [
-      { label: "About", href: "/about" },
-      { label: "Shop", href: "/shop" },
+      { label: "About us", href: "/about" },
       { label: "Contact", href: "/contact" },
-    ],
-  },
-  {
-    title: "Support",
-    links: [
       { label: "Support", href: "/support" },
-      { label: "FAQ", href: "/support" },
-      { label: "Login", href: "/login" },
     ],
   },
   {
-    title: "Legal",
+    title: "Account",
     links: [
-      { label: "Privacy Policy", href: "/support" },
-      { label: "Terms of Service", href: "/support" },
+      { label: "Log in", href: "/login" },
+      { label: "Create account", href: "/signup" },
+      { label: "Your cart", href: "/shop/identifier/cart" },
     ],
   },
-  {
-    title: "Connect",
-    links: [
-      { label: "Twitter", href: "#", icon: FaTwitter },
-      { label: "Facebook", href: "#", icon: FaFacebookF },
-      { label: "Instagram", href: "#", icon: FaInstagram },
-      { label: "YouTube", href: "#", icon: FaYoutube },
-    ],
-  },
+];
+
+const socials = [
+  { label: "Facebook", icon: FaFacebookF },
+  { label: "Instagram", icon: FaInstagram },
+  { label: "X (Twitter)", icon: FaXTwitter },
+  { label: "YouTube", icon: FaYoutube },
 ];
 
 export const Footer = () => {
@@ -52,12 +48,10 @@ export const Footer = () => {
   const [subscribed, setSubscribed] = useState(false);
 
   useEffect(() => {
-    const checkScroll = () => setShowScrollButton(window.scrollY > 500);
-    window.addEventListener("scroll", checkScroll);
+    const checkScroll = () => setShowScrollButton(window.scrollY > 700);
+    window.addEventListener("scroll", checkScroll, { passive: true });
     return () => window.removeEventListener("scroll", checkScroll);
   }, []);
-
-  const scrollToTop = () => window.scrollTo({ top: 0, behavior: "smooth" });
 
   const handleSubscribe = (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,93 +61,95 @@ export const Footer = () => {
   };
 
   return (
-    <footer className="relative bg-[#061f35] text-white">
-      {/* Curved transition from the testimonials surface into the footer, fully
-          contained so it can never overlap the heading below it. */}
-      <div aria-hidden="true" className="relative h-16 overflow-hidden bg-primary-950 sm:h-20">
-        <svg
-          viewBox="0 0 100 20"
-          preserveAspectRatio="none"
-          className="absolute inset-0 h-full w-full"
-        >
-          <path d="M0 20 C 25 0, 75 0, 100 20 L 100 20 L 0 20 Z" fill="#061f35" />
-        </svg>
-        <span className="absolute left-1/2 top-3 h-2 w-2 -translate-x-1/2 rounded-full bg-primary-300 shadow-[0_0_12px_rgba(120,200,255,0.9)] sm:top-4" />
-      </div>
+    <footer className="bg-brand-950 text-white">
+      <div className="page-x grid grid-cols-1 gap-14 py-16 sm:py-20 lg:grid-cols-12 lg:gap-10">
+        <div className="lg:col-span-4">
+          <Image src="/pharmainc.svg" alt="PharmaInc" width={170} height={35} className="h-8 w-auto brightness-0 invert" />
+          <p className="mt-5 max-w-sm text-[15px] leading-relaxed text-white/70">
+            Your neighbourhood pharmacy, online. Genuine medicines, licensed pharmacists and
+            same-day delivery across Accra.
+          </p>
 
-      <div className="mx-auto max-w-6xl px-6 pb-16 pt-10 sm:pb-20 sm:pt-12">
-        <h2 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight sm:text-5xl md:text-6xl">
-          Your health, delivered.
-          <br />
-          <span className="text-primary-300">One refill at a time.</span>
-        </h2>
-
-        <div className="mt-14 grid gap-12 border-t border-white/10 pt-12 lg:grid-cols-[1.3fr,2fr]">
-          <div>
-            <p className="text-lg font-semibold">Stay updated on your care.</p>
-            <p className="mt-2 max-w-sm text-sm text-primary-100/80">
-              Get medication reminders, offers, and pharmacy news — no spam,
-              unsubscribe any time.
-            </p>
-
-            <form onSubmit={handleSubscribe} className="mt-6 flex max-w-sm gap-2">
+          <form onSubmit={handleSubscribe} className="mt-8 max-w-sm">
+            <label htmlFor="newsletter" className="text-[15px] font-semibold">
+              Get refill reminders &amp; offers
+            </label>
+            <div className="mt-3 flex gap-2 rounded-full bg-white/10 p-1.5 focus-within:ring-2 focus-within:ring-lime">
               <input
+                id="newsletter"
                 type="email"
                 required
+                autoComplete="email"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email address"
-                className="w-full rounded-full border border-white/15 bg-white/5 px-5 py-3 text-sm text-white placeholder:text-white/40 focus:border-primary-300 focus:outline-none"
+                placeholder="you@email.com"
+                className="h-11 min-w-0 flex-1 bg-transparent pl-4 text-white placeholder:text-white/[0.45] focus:outline-none"
               />
               <button
                 type="submit"
-                aria-label="Subscribe"
-                className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-full bg-primary-500 transition-colors hover:bg-primary-400"
+                className="h-11 shrink-0 rounded-full bg-lime px-5 text-[15px] font-semibold text-brand-950 transition-transform duration-150 ease-out active:scale-[0.97]"
               >
-                <FiArrowRight />
+                Subscribe
               </button>
-            </form>
-            {subscribed && (
-              <p className="mt-3 text-xs text-primary-300">Thanks — you're on the list.</p>
-            )}
-            <p className="mt-3 text-xs text-primary-100/50">
-              *By subscribing you agree to receive emails and can unsubscribe any time.
+            </div>
+            <p className="mt-2 text-[13px] text-white/[0.55]" aria-live="polite">
+              {subscribed ? "Thanks — you're on the list." : "No spam. Unsubscribe any time."}
             </p>
-          </div>
-
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-4">
-            {linkColumns.map((col) => (
-              <div key={col.title}>
-                <p className="text-sm font-semibold uppercase tracking-wide text-primary-300">
-                  {col.title}
-                </p>
-                <ul className="mt-4 space-y-3">
-                  {col.links.map((link) => (
-                    <li key={link.label}>
-                      <NextLink
-                        href={link.href}
-                        className="inline-flex items-center gap-2 text-sm text-primary-100/80 transition-colors hover:text-white"
-                      >
-                        {"icon" in link && link.icon ? <link.icon className="shrink-0" /> : null}
-                        {link.label}
-                      </NextLink>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
+          </form>
         </div>
 
-        <div className="mt-16 border-t border-white/10 pt-10">
-          <p className="text-5xl font-semibold tracking-tight sm:text-7xl">PharmaInc</p>
-          <div className="mt-6 flex flex-col gap-2 text-xs text-primary-100/60 sm:flex-row sm:items-center sm:gap-3">
-            <span>&copy; {new Date().getFullYear()} PharmaInc</span>
-            <span className="hidden sm:inline">&middot;</span>
-            <span>P.O. Box CT6924, Cantonments, Accra</span>
-            <span className="hidden sm:inline">&middot;</span>
-            <span>+233 50 924 6726</span>
-          </div>
+        <div className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 lg:col-span-5">
+          {linkColumns.map((col) => (
+            <div key={col.title}>
+              <p className="text-[15px] font-semibold">{col.title}</p>
+              <ul className="mt-3">
+                {col.links.map((link) => (
+                  <li key={link.label}>
+                    <NextLink
+                      href={link.href}
+                      className="flex min-h-[44px] items-center text-[15px] text-white/70 transition-colors duration-150 hover:text-lime"
+                    >
+                      {link.label}
+                    </NextLink>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+
+        <div className="lg:col-span-3">
+          <p className="text-[15px] font-semibold">Visit us</p>
+          <ul className="mt-5 space-y-4 text-[15px] text-white/75">
+            <li className="flex gap-3">
+              <FiMapPin aria-hidden className="mt-1 shrink-0 text-lime" />
+              P.O. Box CT6924, Cantonments, Accra
+            </li>
+            <li className="flex gap-3">
+              <FiClock aria-hidden className="mt-1 shrink-0 text-lime" />
+              Pharmacists on call 24/7
+            </li>
+          </ul>
+          <ul className="mt-6 flex gap-2">
+            {socials.map((s) => (
+              <li key={s.label}>
+                <a
+                  href="#"
+                  aria-label={s.label}
+                  className="grid h-11 w-11 place-items-center rounded-full bg-white/10 text-white/[0.85] transition-colors duration-150 hover:bg-lime hover:text-brand-950"
+                >
+                  <s.icon aria-hidden />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </div>
+
+      <div className="border-t border-white/10">
+        <div className="page-x flex flex-col gap-3 py-6 pb-[calc(5.5rem+env(safe-area-inset-bottom))] text-[13px] text-white/[0.55] sm:flex-row sm:items-center sm:justify-between sm:pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pr-44">
+          <p>&copy; {new Date().getFullYear()} PharmaInc. All rights reserved.</p>
+          <p>We accept Mobile Money · Visa · Mastercard</p>
         </div>
       </div>
 
@@ -161,11 +157,11 @@ export const Footer = () => {
 
       {showScrollButton && (
         <button
-          aria-label="Scroll to top"
-          onClick={scrollToTop}
-          className="fixed bottom-5 right-20 z-50 grid h-12 w-12 place-items-center rounded-full bg-black text-white shadow-lg transition-transform hover:-translate-y-0.5"
+          aria-label="Back to top"
+          onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+          className="fixed bottom-[calc(1.5rem+env(safe-area-inset-bottom))] right-[88px] z-50 grid h-12 w-12 place-items-center rounded-full bg-white text-brand-900 shadow-float transition-transform duration-150 ease-out active:scale-[0.95]"
         >
-          <FaArrowUp />
+          <FiArrowUp aria-hidden />
         </button>
       )}
     </footer>

@@ -1,199 +1,137 @@
 "use client";
-import React from "react";
-import {
-  Box,
-  Text,
-  Heading,
-  Center,
-  Image,
-  Flex,
-  Link,
-  Button,
-  Divider,
-  IconButton,
-  Grid,
-  GridItem
-} from "@chakra-ui/react";
-import { FaAngleRight, FaRegTrashAlt } from "react-icons/fa";
-import { LiaShoppingBagSolid } from "react-icons/lia";
-import { GoDash } from "react-icons/go";
-import { GoLock } from "react-icons/go";
+import { useEffect, useState } from "react";
 import NextLink from "next/link";
-import { useState, useEffect } from "react";
-import { useCartStore } from "@/app/lib/store/store";
-import { BiX } from "react-icons/bi";
-import { useQuery } from "@tanstack/react-query";
-import { FiMinus } from "react-icons/fi";
-import { IoIosAdd } from "react-icons/io";
+import Image from "next/image";
 import { getCookie } from "cookies-next";
+import { useDisclosure } from "@chakra-ui/react";
+import { FiMinus, FiPlus, FiTrash2, FiArrowRight, FiShield, FiTruck } from "react-icons/fi";
+import { useCartStore } from "@/app/lib/store/store";
+import IdModal from "@/app/components/IdModal";
+import { PageHeader, btn, formatGHS, formatName } from "@/app/components/ui/kit";
 
-const Cart = ({ params }: any) => {
-  const id = params.id;
-  const { data: product  } = useQuery({queryKey: [`product_${id}`, id], queryFn: async () => {
-    const res = await fetch(`/api/products/${id}`)
-    return res?.ok ? res.json() : []
-    }, ...{enabled:!!id}})
+const Cart = () => {
+  const { cart, remove_from_cart, add_to_cart } = useCartStore();
+  const { isOpen, onOpen, onClose } = useDisclosure();
+  // The cart is persisted in the browser; render it after mount to avoid a hydration mismatch.
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
 
-
-  const { cart, remove_from_cart, add_to_cart} = useCartStore();
-
-  const [counter, setCounter] = useState(1);
-
-  const token = getCookie('token')
-
-   const user = getCookie('user')
-
-   const updateQuantity = (productId: any, newQuantity: number) => {
-    // Find the product in the cart
-    const product = cart.find((item: { id: any; }) => item.id === productId);
-  
-    if (product) {
-      // Update the product's quantity and subtotal
-      add_to_cart({
-        ...product,
-        quantity: newQuantity,
-        subtotal: product.price * newQuantity,
-      });
-    }
+  const updateQuantity = (item: any, quantity: number) => {
+    if (!getCookie("token") || !getCookie("user")) return onOpen();
+    if (quantity < 1) return;
+    add_to_cart({ ...item, quantity, subtotal: item.price * quantity });
   };
 
-  console.log(cart);
+  const items = mounted ? cart : [];
+  const count = items.reduce((sum: number, i: any) => sum + i.quantity, 0);
+  const total = items.reduce((sum: number, i: any) => sum + i.price * i.quantity, 0);
 
   return (
     <>
-            <Box mb={10}>
-          <Center
-            flexDirection={"column"}
-            p={20}
-            bgImage={"/dna2.o.jpg"}
-            bgPos={"center"}
-            textAlign={"center"}
-            bgSize={"cover"}
-            bgRepeat={"no-repeat"}
-          >
-            <Heading
-              fontFamily={'"PT Sans", sans-serif'}
-              color={"white"}
-              fontSize={"5xl"}
-            >
-               Your Cart
-            </Heading>
-            <Flex mt={3} alignItems={"center"}>
-              <Link
-                color={"white"}
-                _hover={{ color: "teal", transition: "0.2s" }}
-                as={NextLink}
-                href="/"
-              >
-                Home{" "}
-              </Link>
-              <FaAngleRight color="white" />
-              <Text color={"white"} fontSize={"1.2em"}>
-                Shop
-              </Text>
-            </Flex>
-          </Center>
-        </Box>
+      <IdModal isOpen={isOpen} onClose={onClose} />
+      <PageHeader
+        crumbs={[{ label: "Home", href: "/" }, { label: "Shop", href: "/shop" }, { label: "Cart" }]}
+        title="Your cart"
+        text={mounted && count > 0 ? `${count} item${count === 1 ? "" : "s"} ready for checkout.` : undefined}
+      />
 
-    <Box maxWidth="1200px" margin="0 auto" padding="20px">
-      <Heading as="h1" size="xl" mb="8">
-       
-      </Heading>
+      <section className="page-x py-10 sm:py-14 lg:pb-24">
+        {mounted && items.length === 0 ? (
+          <div className="mx-auto grid max-w-4xl items-center gap-10 overflow-hidden rounded-[2.5rem] bg-mint p-8 sm:p-12 md:grid-cols-2">
+            <div className="relative mx-auto aspect-square w-full max-w-xs overflow-hidden rounded-[2rem]">
+              <Image src="/images/empty-basket.jpg" alt="" fill sizes="320px" className="object-cover" />
+            </div>
+            <div>
+              <h2 className="font-display text-3xl font-bold text-brand-950 sm:text-4xl">Your cart is empty</h2>
+              <p className="mt-3 text-lg text-ink-soft">
+                Find genuine medicines, vitamins and health essentials — delivered the same day.
+              </p>
+              <NextLink href="/shop" className={`${btn.primary} mt-7 h-14`}>
+                Start shopping <FiArrowRight aria-hidden />
+              </NextLink>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)] lg:gap-12">
+            <ul className="space-y-4">
+              {items.map((item: any) => (
+                <li key={item.id} className="flex gap-4 rounded-[2rem] bg-white p-4 ring-1 ring-brand-100 sm:gap-6 sm:p-5">
+                  <NextLink href={`/shop/${item.id}`} className="h-20 w-20 shrink-0 overflow-hidden rounded-3xl bg-mint sm:h-28 sm:w-28">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={item.imageUrl} alt="" className="h-full w-full object-contain p-3 mix-blend-multiply" />
+                  </NextLink>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <NextLink href={`/shop/${item.id}`} className="inline-block py-1 font-semibold text-brand-950 hover:text-brand-700 sm:text-lg">
+                          {formatName(item.name)}
+                        </NextLink>
+                        <p className="mt-0.5 text-[14px] text-ink-soft">{formatGHS(item.price)} each</p>
+                      </div>
+                      <button
+                        onClick={() => remove_from_cart(item.id)}
+                        aria-label={`Remove ${formatName(item.name)}`}
+                        className="grid h-10 w-10 shrink-0 place-items-center rounded-full text-ink-soft transition-colors duration-150 hover:bg-red-50 hover:text-red-600"
+                      >
+                        <FiTrash2 aria-hidden />
+                      </button>
+                    </div>
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 pt-3">
+                      <div className="flex items-center rounded-full bg-mint p-1">
+                        <button
+                          onClick={() => updateQuantity(item, item.quantity - 1)}
+                          aria-label="Decrease quantity"
+                          disabled={item.quantity <= 1}
+                          className={btn.icon + " bg-white"}
+                        >
+                          <FiMinus aria-hidden />
+                        </button>
+                        <span className="w-10 text-center font-semibold tabular-nums">{item.quantity}</span>
+                        <button onClick={() => updateQuantity(item, item.quantity + 1)} aria-label="Increase quantity" className={btn.icon + " bg-white"}>
+                          <FiPlus aria-hidden />
+                        </button>
+                      </div>
+                      <p className="font-display text-lg font-bold text-brand-950 sm:text-xl">{formatGHS(item.price * item.quantity)}</p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
 
-      {cart.length === 0 ? (
-        <Center flexDirection="column" py={20}>
-          <LiaShoppingBagSolid size={60} color="gray.300" />
-          <Text fontSize="xl" fontWeight="bold" mt={4}>
-            Your cart is empty
-          </Text>
-          <Text color="gray.500" mt={2}>
-            Add some items to your cart and they will appear here.
-          </Text>
-          <Link as={NextLink} href="/shop" mt={6}>
-            <Button colorScheme="blue">Continue Shopping</Button>
-          </Link>
-        </Center>
-      ) : (
-        <>
-          <Grid templateColumns="repeat(12, 1fr)" gap={4} mb={2}>
-            <GridItem colSpan={6} fontWeight="bold">PRODUCT</GridItem>
-            <GridItem colSpan={2} fontWeight="bold" textAlign="center">PRICE</GridItem>
-            <GridItem colSpan={2} fontWeight="bold" textAlign="center">QUANTITY</GridItem>
-            <GridItem colSpan={2} fontWeight="bold" textAlign="right">TOTAL</GridItem>
-          </Grid>
-          <Divider border={'0.5px solid grey'} mb={5}/>
-
-          {cart.map((product: any, index: any) => (
-            <Grid key={index} templateColumns="repeat(12, 1fr)" gap={4} alignItems="center" mb={4}>
-              <GridItem colSpan={6}>
-                <Flex alignItems="center">
-                  <Image src={product.imageUrl} boxSize="60px" mr={3} alt={product.name} />
-                  <Text fontWeight="medium">{product.name}</Text>
-                </Flex>
-              </GridItem>
-              <GridItem colSpan={2} textAlign="center">
-                <Text>{product.price.toFixed(2)}</Text>
-              </GridItem>
-              <GridItem colSpan={2}>
-                <Flex justify="center" align="center">
-                  <IconButton
-                    size="sm"
-                    icon={<FiMinus />}
-                    aria-label="Decrease quantity"
-                    onClick={() => {
-                      if (!token || !user) return alert('SIGN IN');
-                      if (product.quantity > 1) updateQuantity(product.id, product.quantity - 1);
-                    }}
-                  />
-                  <Text px={2}>{product.quantity}</Text>
-                  <IconButton
-                    size="sm"
-                    icon={<IoIosAdd />}
-                    aria-label="Increase quantity"
-                    onClick={() => {
-                      if (!token || !user) return alert('SIGN IN');
-                      updateQuantity(product.id, product.quantity + 1);
-                    }}
-                  />
-                </Flex>
-              </GridItem>
-              <GridItem colSpan={2} textAlign="right">
-                <Text fontWeight="medium">{(product.price * product.quantity).toFixed(2)}</Text>
-              </GridItem>
-              <GridItem colSpan={12}>
-                <Button
-                  size="sm"
-                  leftIcon={<FaRegTrashAlt />}
-                  variant="ghost"
-                  colorScheme="red"
-                  onClick={() => remove_from_cart(product.id)}
-                >
-                  Remove
-                </Button>
-              </GridItem>
-            </Grid>
-          ))}
-
-          <Divider my={8} />
-
-          <Flex justify="space-between" align="center" mb={8}>
-            <Text fontSize="xl" fontWeight="bold">Total:</Text>
-            <Text fontSize="xl" fontWeight="bold">
-              {cart.reduce((sum: number, current: any) => sum + (current.price * current.quantity), 0).toFixed(2)}
-            </Text>
-          </Flex>
-
-          <Flex justify="space-between">
-            <Link as={NextLink} href="/shop">
-              <Button variant="outline" colorScheme="blue">Continue Shopping</Button>
-            </Link>
-            <Link as={NextLink} href={`/shop/payment/${product?.id}`}>
-              <Button colorScheme="blue">Proceed To Payment</Button>
-            </Link>
-          </Flex>
-        </>
-      )}
-    </Box>
+            <aside className="h-fit rounded-[2rem] bg-mint p-6 sm:p-8 lg:sticky lg:top-36">
+              <h2 className="font-display text-2xl font-bold text-brand-950">Order summary</h2>
+              <dl className="mt-6 space-y-3 text-[15px]">
+                <div className="flex justify-between">
+                  <dt className="text-ink-soft">Items ({count})</dt>
+                  <dd className="font-semibold">{formatGHS(total)}</dd>
+                </div>
+                <div className="flex justify-between">
+                  <dt className="text-ink-soft">Delivery</dt>
+                  <dd className="text-ink-soft">Calculated at checkout</dd>
+                </div>
+                <div className="flex justify-between border-t border-brand-100 pt-4 text-lg">
+                  <dt className="font-semibold text-brand-950">Total</dt>
+                  <dd className="font-display text-2xl font-bold text-brand-950">{formatGHS(total)}</dd>
+                </div>
+              </dl>
+              <NextLink href="/shop/payment/checkout" className={`${btn.primary} mt-7 h-14 w-full text-[16px]`}>
+                Proceed to checkout <FiArrowRight aria-hidden />
+              </NextLink>
+              <NextLink href="/shop" className={`${btn.outline} mt-3 w-full`}>
+                Continue shopping
+              </NextLink>
+              <ul className="mt-6 space-y-2 text-[14px] text-ink-soft">
+                <li className="flex items-center gap-2">
+                  <FiShield aria-hidden className="text-brand-600" /> Every order checked by a pharmacist
+                </li>
+                <li className="flex items-center gap-2">
+                  <FiTruck aria-hidden className="text-brand-600" /> Same-day delivery across Accra
+                </li>
+              </ul>
+            </aside>
+          </div>
+        )}
+      </section>
     </>
   );
 };

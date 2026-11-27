@@ -8,6 +8,24 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        // Pharmacy green + fresh lime. All text pairings checked at ≥4.5:1.
+        brand: {
+          50: '#EEF8F1',
+          100: '#D7EFDF',
+          200: '#B0DFC1',
+          300: '#7FC89C',
+          400: '#4AAB74',
+          500: '#23905A',
+          600: '#147446',
+          700: '#0F5D39',
+          800: '#0D4A2F',
+          900: '#0B3B26',
+          950: '#05231A',
+        },
+        lime: { DEFAULT: '#C8F169', soft: '#F1FBD9', deep: '#A8D94A' },
+        mint: '#EEF6F0',
+        cream: '#FBFBF7',
+        ink: { DEFAULT: '#0E1F18', soft: '#4B5C55' },
         primary: {
           50: '#eff8ff',
           100: '#dcefff',
@@ -23,7 +41,8 @@ module.exports = {
         },
       },
       fontFamily: {
-        sans: ['Inter', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        sans: ['var(--font-sans)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
+        display: ['var(--font-display)', 'ui-sans-serif', 'system-ui', 'sans-serif'],
       },
       backgroundImage: {
         'gradient-radial': 'radial-gradient(var(--tw-gradient-stops))',
@@ -35,6 +54,15 @@ module.exports = {
       boxShadow: {
         glow: '0 0 0 1px rgba(8,129,222,0.08), 0 8px 30px -8px rgba(8,129,222,0.25)',
         card: '0 2px 8px -2px rgba(15,23,42,0.06), 0 12px 32px -12px rgba(15,23,42,0.10)',
+        soft: '0 1px 2px rgba(14,31,24,0.04), 0 12px 40px -12px rgba(14,31,24,0.14)',
+        float: '0 18px 50px -12px rgba(11,59,38,0.30)',
+      },
+      // Short viewports (e.g. 1366×768 laptops): used to tighten the hero so it fits one screen.
+      screens: {
+        short: { raw: '(max-height: 820px)' },
+      },
+      transitionTimingFunction: {
+        out: 'cubic-bezier(0.23, 1, 0.32, 1)',
       },
       keyframes: {
         marquee: {
@@ -46,6 +74,16 @@ module.exports = {
         marquee: 'marquee 28s linear infinite',
       },
     },
+  },
+  // Tailwind's preflight loads after Chakra's styles and its
+  // `button { background-color: transparent }` rule wipes out every Chakra
+  // button background. Chakra's own CSS reset covers the same ground.
+  corePlugins: {
+    preflight: false,
+  },
+  // `hover:` only applies on devices that can actually hover, so taps don't leave sticky hover states.
+  future: {
+    hoverOnlyWhenSupported: true,
   },
   plugins: [],
 }

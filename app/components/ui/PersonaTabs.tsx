@@ -153,12 +153,12 @@ export default function PersonaTabs() {
 
   return (
     <div className="mx-auto max-w-6xl px-6">
-      <div className="flex flex-wrap justify-center gap-2 rounded-full border border-slate-200 bg-white p-1.5 shadow-sm w-fit mx-auto">
+      <div className="flex flex-wrap justify-center gap-1 sm:gap-2 rounded-full border border-slate-200 bg-white p-1.5 shadow-sm w-fit mx-auto">
         {personas.map((p) => (
           <button
             key={p.key}
             onClick={() => setActive(p.key)}
-            className={`relative rounded-full px-5 py-2 text-sm font-semibold transition-colors ${
+            className={`relative rounded-full px-3.5 sm:px-5 py-2 text-sm font-semibold transition-colors ${
               active === p.key ? "text-white" : "text-slate-500 hover:text-slate-800"
             }`}
           >

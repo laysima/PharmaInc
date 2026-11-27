@@ -1,399 +1,293 @@
 "use client";
-import React, { useEffect } from "react";
-import { motion } from "framer-motion";
+import { useEffect, useMemo, useState } from "react";
 import NextLink from "next/link";
-import { useState } from "react";
-import {
-  IconButton,
-  Center,
-  Select,
-  Heading,
-  Button,
-  Text,
-  Image,
-  Flex,
-  Box,
-  Input,
-  SimpleGrid,
-  InputGroup,
-  InputRightElement,
-  Link,Modal, ModalOverlay, ModalContent, ModalHeader, ModalFooter, ModalBody, ModalCloseButton,
-  HStack,
-  useToast,
-  Spinner,
-  useDisclosure,
-} from "@chakra-ui/react";
-import { FaHeart, FaAngleRight } from "react-icons/fa";
-import { usePathname, useRouter } from "next/navigation";
-import PaginationControls from "@/app/components/PaginationControls";
-import { BiSearch } from "react-icons/bi";
-import { useCartStore } from "@/app/lib/store/store";
-import PageWrap from "../components/PageWrap";
-// import { GetProducts } from "@/app/api";
-import { focusManager, useQuery } from "@tanstack/react-query";
+import { useDisclosure } from "@chakra-ui/react";
+import { useQuery } from "@tanstack/react-query";
 import { getCookie } from "cookies-next";
+import { FiSearch, FiShoppingBag, FiCheck, FiAlertCircle, FiRefreshCw, FiX } from "react-icons/fi";
+import { useCartStore } from "@/app/lib/store/store";
+import IdModal from "@/app/components/IdModal";
+import PaginationControls from "@/app/components/PaginationControls";
+import { PageHeader, btn, formatGHS, formatName } from "@/app/components/ui/kit";
 
-const variants = {
-  hidden: { opacity: 0 },
-  show: { opacity: 1, transition: { staggerChildren: 0.3, }, },
-};
+const PER_PAGE = 12;
 
-const images = {
-  hidden: { opacity: 0, y: 30, },
-  show: { opacity: 1, y: 0, transition: { duration: 1, }, },
-};
+const sortOptions = [
+  { value: "", label: "Recommended" },
+  { value: "name-asc", label: "Name: A to Z" },
+  { value: "name-desc", label: "Name: Z to A" },
+  { value: "price-asc", label: "Price: low to high" },
+  { value: "price-desc", label: "Price: high to low" },
+];
 
+export default function Page({ searchParams }: { searchParams: { [key: string]: string | string[] | undefined } }) {
+  const {
+    data: products = [],
+    isLoading,
+    isError,
+    refetch,
+    isRefetching,
+  } = useQuery({
+    queryKey: ["products"],
+    queryFn: async () => {
+      const res = await fetch("/api/products");
+      if (!res.ok) throw new Error("Failed to load products");
+      return res.json();
+    },
+  });
 
-function formatString(name: string): string {
-  return name.replace(
-    /\w\S*/g,
-    (word) => word.charAt(0).toUpperCase() + word.slice(1).toLowerCase()
-  ).replace(/_/g, ' ');
-}
+  const q = typeof searchParams.q === "string" ? searchParams.q : "";
+  const page = Math.max(1, Number(searchParams.page ?? 1) || 1);
 
-export default function Page({ searchParams, }: {
-  searchParams: { [key: string]: string | string[] | undefined };
-}) {
-  const { data: products, isLoading } = useQuery({
-    queryKey: ['products'], queryFn: async () => {
-      const res = await fetch('/api/products')
-      return res?.ok ? res.json() : []
-    }
-  })
-
-  const page = searchParams["page"] ?? "1";
-
-  const per_page = searchParams["per_page"] ?? "8";
-
-  const start = (Number(page) - 1) * Number(per_page); // 0, 5, 10 ...
-
-  const end = start + Number(per_page); // 5, 10, 15 ... 
-
-  const [showText, setShowText] = useState(false);
-
+  const [search, setSearch] = useState(q);
+  const [category, setCategory] = useState("");
+  const [sort, setSort] = useState("");
+  const { isOpen, onOpen, onClose } = useDisclosure();
   const { add_to_cart, cart } = useCartStore();
 
-  const [counter, setCounter] = useState(1);
+  // The header search and category links navigate here with ?q=…
+  useEffect(() => setSearch(q), [q]);
 
-  const [getData, setData] = useState<[]>(products || [])
+  const categories = useMemo(
+    () => Array.from(new Set<string>(products.map((p: any) => p.category).filter(Boolean))).sort(),
+    [products]
+  );
 
-  const [getSearch, setSearch] = useState("");
+  const filtered = useMemo(() => {
+    let list = [...products];
+    if (category) list = list.filter((p: any) => p.category?.toLowerCase() === category.toLowerCase());
+    if (search.trim()) {
+      const s = search.trim().toLowerCase();
+      list = list.filter((p: any) =>
+        [p.name, p.description, p.category, p.weight, p.dosage].some((v) => String(v ?? "").toLowerCase().includes(s))
+      );
+    }
+    switch (sort) {
+      case "name-asc":
+        list.sort((a: any, b: any) => a.name.localeCompare(b.name));
+        break;
+      case "name-desc":
+        list.sort((a: any, b: any) => b.name.localeCompare(a.name));
+        break;
+      case "price-asc":
+        list.sort((a: any, b: any) => a.price - b.price);
+        break;
+      case "price-desc":
+        list.sort((a: any, b: any) => b.price - a.price);
+        break;
+    }
+    return list;
+  }, [products, category, search, sort]);
 
-  const [getFilter, setFilter] = useState("");
+  const totalPages = Math.max(1, Math.ceil(filtered.length / PER_PAGE));
+  const current = Math.min(page, totalPages);
+  const visible = filtered.slice((current - 1) * PER_PAGE, current * PER_PAGE);
 
-  const [getSort, setSort] = useState("");
-
-  const { isOpen, onOpen, onClose } = useDisclosure();
-
-  const token = getCookie('token')
-
-  const user = getCookie('user')
-
-
-  function formatNumber(num: number) {
-    return num.toLocaleString('en-US', { style: 'currency', currency: 'GHS' });
-  }
-
-
-  const AddToCart = (product: any) => {
-    if (!token || !user) {
-      onOpen(); // Open the modal
+  const addToCart = (product: any) => {
+    if (!getCookie("token") || !getCookie("user")) {
+      onOpen();
       return;
     }
-
     add_to_cart({
       id: product.id,
       imageUrl: product.image,
       name: product.name,
       description: product.description,
       price: product.price,
-      quantity: counter,
-      subtotal: product.price * counter,
+      quantity: 1,
+      subtotal: product.price,
     });
-    console.log(counter);
   };
 
-
-
-  useEffect(() => {
-    if (!products) return;
-
-    let filteredData = products;
-
-    if (getFilter) {
-      const filterLower = getFilter.toLowerCase();
-      filteredData = products.filter((product: any) =>
-        product.category.toLowerCase() === filterLower
-      );
-    }
-
-    if (getSort) {
-      switch (getSort) {
-        case "name-asc":
-          filteredData = filteredData.sort((a: any, b: any) =>
-            a.name.localeCompare(b.name)
-          );
-          break;
-        case "name-desc":
-          filteredData = filteredData.sort((a: any, b: any) =>
-            b.name.localeCompare(a.name)
-          );
-          break;
-        case "price-asc":
-          filteredData = filteredData.sort((a: any, b: any) =>
-            a.price - b.price
-          );
-          break;
-        case "price-desc":
-          filteredData = filteredData.sort((a: any, b: any) =>
-            b.price - a.price
-          );
-          break;
-        default:
-          break;
-      }
-    }
-
-    if (getSearch) {
-      const searchLower = getSearch.toLowerCase();
-      filteredData = filteredData.filter((product: any) =>
-        product.name.toLowerCase().includes(searchLower) ||
-        product.description.toLowerCase().includes(searchLower) ||
-        product.category.toLowerCase().includes(searchLower) ||
-        product.weight.toLowerCase().includes(searchLower) ||
-        product.dosage.toLowerCase().includes(searchLower)
-      );
-    }
-
-    setData(filteredData);
-  }, [products, getFilter, getSort, getSearch]);
-
-
+  const clearFilters = () => {
+    setSearch("");
+    setCategory("");
+  };
 
   return (
     <>
+      <IdModal isOpen={isOpen} onClose={onClose} />
 
-<Modal isOpen={isOpen} onClose={onClose}>
-        <ModalOverlay />
-        <ModalContent>
-          <ModalHeader>Authentication Required</ModalHeader>
-          <ModalCloseButton />
-          <ModalBody>
-            You need to be logged in to add products to the cart.
-          </ModalBody>
-
-          <ModalFooter>
-            <Flex gap={5}>
-            <Button colorScheme="blue" onClick={onClose}>
-              Close
-            </Button>
-            <Link as={NextLink} href="/login">
-              <Button borderRadius={5} colorScheme="blue" variant={"outline"}>
-                SignIn
-              </Button>
-            </Link>
-            </Flex>
-          </ModalFooter>
-        </ModalContent>
-      </Modal>
-
-
-      <PageWrap>
-        <Box mb={10}>
-          <Center
-            flexDirection={"column"}
-            p={20}
-            bgImage={"/dna2.o.jpg"}
-            bgPos={"center"}
-            textAlign={"center"}
-            bgSize={"cover"}
-            bgRepeat={"no-repeat"}
-          >
-            <Heading
-              fontFamily={'"PT Sans", sans-serif'}
-              color={"white"}
-              fontSize={"5xl"}
-            >
-              Shop
-            </Heading>
-            <Flex mt={3} alignItems={"center"}>
-              <Link
-                color={"white"}
-                _hover={{ color: "teal", transition: "0.2s" }}
-                as={NextLink}
-                href="/"
-              >
-                Home{" "}
-              </Link>
-              <FaAngleRight color="white" />
-              <Text color={"white"} fontSize={"1.2em"}>
-                Shop
-              </Text>
-            </Flex>
-          </Center>
-        </Box>
-
-        <Box ml={"10%"} w={"80%"} p={5} justifyContent={"space-evenly"}>
-          <Flex marginBottom="4" align={"center"} gap={3}>
-            <Select
-              placeholder="Sort by"
-              onChange={(e) => {
-                setSort(e.target.value);
-              }}
-              w={"20%"}
-              borderRadius={"none"}
-            >
-              <option value="name-asc">Name (Z-A)</option>
-              <option value="name-desc">Name (A-Z)</option>
-              <option value="price-asc">Price (High-Low)</option>
-              <option value="price-desc">Price (Low-High)</option>
-            </Select>
-
-            <InputGroup width={"250px"}>
-              <Input
-                id="input-box"
-                type="text"
-                placeholder="search"
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                }}
-                border="0.5px solid"
-                borderColor="grey"
-                borderRadius={"50px"}
-                p={5}
-              />
-              <InputRightElement>
-                <button>
-                  <BiSearch />
-                </button>
-              </InputRightElement>
-            </InputGroup>
-          </Flex>
-          {/* {JSON.stringify(filteredItems)} */}
-
-          {isLoading && (
-            <Flex alignItems="center" justifyContent="center">
-              <Spinner size="xl" />
-            </Flex>
-          )}
-
-          <SimpleGrid columns={{ base: 1, md: 2, xl: 4 }} gap={10}>
-            {getData?.map((product: any, index: any) => (
-              <Box key={index}>
-                <Box
-                  alignItems={"center"}
-                  justifyContent={"center"}
-                  bg={"#F9F9F8"}
-                  border={"none"}
-                  position="relative"
-                  overflow="hidden"
-                >
-                  <motion.div
-                    variants={variants}
-                    initial="hidden"
-                    animate="show"
-                  >
-                    <Box
-                      p={5}
-                      _hover={{
-                        "> div": {
-                          display: "block",
-                        },
-                      }}
-                      transition="all .3s ease"
-                    >
-                      <motion.image variants={images}>
-                        <Image
-                          alt="image"
-                          src={product.image}
-                          boxSize="200px"
-                          objectFit="cover"
-                        />
-                      </motion.image>
-                      <Flex
-                        position="absolute"
-                        top="0"
-                        right="0"
-                        display="none"
-                        padding="2"
-                        onMouseEnter={() => setShowText(true)}
-                        onMouseLeave={() => setShowText(false)}
-                      >
-                        {showText && (
-                          <Text
-                            display="inline"
-                            borderRadius={"5px"}
-                            fontSize="sm"
-                            bg={"white"}
-                            color={"black"}
-                            p={2}
-                            shadow={"1px 1px 2px grey"}
-                          >
-                            Add to Wishlist
-                          </Text>
-                        )}
-                        <Link href="/">
-                          <IconButton
-                            _hover={{
-                              transform: "scale(1.05)",
-                              transition: "transform 0.2s ease-in-out",
-                            }}
-                            size={"sm"}
-                            borderRadius={"50px"}
-                            ml={2}
-                            fontSize={"sm"}
-                            bg={"red"}
-                            icon={<FaHeart />}
-                            variant="filled"
-                            color={"white"}
-                            aria-label="More information"
-                            marginRight="2"
-                          />
-                        </Link>
-                      </Flex>
-                    </Box>
-
-                    <Box p="5">
-                      <Text colorScheme="teal" fontWeight="bold">
-                        {formatString(product.name)}
-                      </Text>
-                      <Text>{formatNumber(product.price)}</Text>
-                    </Box>
-                  </motion.div>
-                </Box>
-
-                <HStack p={"7px"}>
-                  <Button
-                    size={"sm"}
-                    as={Link}
-                    href={`/shop/${product.id}`}
-                  >
-                    Info
-                  </Button>
-                  <Button
-                    size={"sm"}
-                    colorScheme="blue"
-                    onClick={() => AddToCart(product)}
-                    isDisabled={cart.some((e: any) => e.id === product.id)}
-                  >
-                    {cart.some((e: any) => e.id === product.id)
-                      ? "Added"
-                      : "Add To Cart"}
-                  </Button>
-                </HStack>
-              </Box>
-            ))}
-            {/* ))}
-              </Box>
-            ))} */}
-          </SimpleGrid>
-
-          <PaginationControls
-            hasNextPage={end < getData.length}
-            hasPrevPage={start > 0}
+      <PageHeader
+        crumbs={[{ label: "Home", href: "/" }, { label: "Shop" }]}
+        eyebrow="Genuine medicines"
+        title={
+          <>
+            Shop the <span className="text-brand-600">pharmacy</span>
+          </>
+        }
+        text="Medicines, vitamins and everyday health essentials — checked by licensed pharmacists and delivered the same day across Accra."
+      >
+        <div className="relative mt-8 max-w-xl">
+          <FiSearch aria-hidden className="pointer-events-none absolute left-5 top-1/2 -translate-y-1/2 text-xl text-brand-600" />
+          <input
+            type="search"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by name, brand or symptom"
+            aria-label="Search products"
+            enterKeyHint="search"
+            className="h-14 w-full rounded-full bg-white pl-14 pr-5 text-ink shadow-soft ring-1 ring-brand-100 placeholder:text-ink-soft/70 focus:outline-none focus:ring-2 focus:ring-brand-500"
           />
-        </Box>
-      </PageWrap>
+        </div>
+      </PageHeader>
+
+      <section className="page-x py-10 sm:py-14">
+        {/* Toolbar: category chips + sort */}
+        <div className="flex flex-col gap-5 lg:flex-row lg:items-center lg:justify-between">
+          <ul className="-mx-5 flex gap-2 overflow-x-auto px-5 pb-1 [scrollbar-width:none] sm:-mx-8 sm:px-8 lg:mx-0 lg:flex-wrap lg:px-0 [&::-webkit-scrollbar]:hidden">
+            {["", ...categories].map((c) => {
+              const active = category === c;
+              return (
+                <li key={c || "all"} className="shrink-0">
+                  <button
+                    onClick={() => setCategory(c)}
+                    aria-pressed={active}
+                    className={`h-10 rounded-full px-4 text-[14px] font-semibold transition-colors duration-150 ${
+                      active ? "bg-brand-600 text-white" : "bg-mint text-brand-800 hover:bg-brand-100"
+                    }`}
+                  >
+                    {c ? formatName(c) : "All products"}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="flex items-center justify-between gap-4 lg:justify-end">
+            <p className="text-[14px] text-ink-soft" aria-live="polite">
+              {isLoading ? "Loading…" : `${filtered.length} product${filtered.length === 1 ? "" : "s"}`}
+            </p>
+            <label className="flex items-center gap-2 text-[14px] font-medium text-brand-950">
+              Sort
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+                className="h-10 rounded-full border border-brand-100 bg-white px-4 text-[15px] focus:border-brand-500 focus:outline-none"
+              >
+                {sortOptions.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        </div>
+
+        {(search || category) && !isLoading && !isError && (
+          <div className="mt-5 flex flex-wrap items-center gap-2 text-[14px]">
+            <span className="text-ink-soft">Showing results for</span>
+            {search && <span className="rounded-full bg-lime-soft px-3 py-1 font-semibold text-brand-900">“{search}”</span>}
+            {category && <span className="rounded-full bg-lime-soft px-3 py-1 font-semibold text-brand-900">{formatName(category)}</span>}
+            <button onClick={clearFilters} className="inline-flex items-center gap-1 font-semibold text-brand-700 hover:underline">
+              <FiX aria-hidden /> Clear
+            </button>
+          </div>
+        )}
+
+        {/* Results */}
+        <div className="mt-8">
+          {isLoading ? (
+            <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 xl:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, i) => (
+                <li key={i} className="animate-pulse overflow-hidden rounded-[1.75rem] bg-white ring-1 ring-brand-100">
+                  <div className="aspect-square bg-mint" />
+                  <div className="space-y-3 p-5">
+                    <div className="h-4 w-3/4 rounded-full bg-mint" />
+                    <div className="h-4 w-1/3 rounded-full bg-mint" />
+                    <div className="h-10 rounded-full bg-mint" />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : isError ? (
+            <div className="mx-auto max-w-lg rounded-[2rem] bg-mint p-10 text-center">
+              <span className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-white text-2xl text-brand-600">
+                <FiAlertCircle aria-hidden />
+              </span>
+              <h2 className="mt-5 font-display text-2xl font-bold text-brand-950">We couldn&apos;t load the shop</h2>
+              <p className="mt-2 text-ink-soft">
+                Something went wrong reaching our product list. Please try again, or contact us and we&apos;ll help you order.
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <button onClick={() => refetch()} className={btn.primary} disabled={isRefetching}>
+                  <FiRefreshCw aria-hidden className={isRefetching ? "animate-spin" : ""} /> Try again
+                </button>
+                <NextLink href="/contact" className={btn.outline}>
+                  Contact us
+                </NextLink>
+              </div>
+            </div>
+          ) : visible.length === 0 ? (
+            <div className="mx-auto max-w-lg rounded-[2rem] bg-mint p-10 text-center">
+              <h2 className="font-display text-2xl font-bold text-brand-950">No products found</h2>
+              <p className="mt-2 text-ink-soft">Try a different search, or ask a pharmacist to help you find it.</p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                <button onClick={clearFilters} className={btn.primary}>
+                  Show all products
+                </button>
+                <NextLink href="/contact" className={btn.outline}>
+                  Ask a pharmacist
+                </NextLink>
+              </div>
+            </div>
+          ) : (
+            <ul className="grid grid-cols-2 gap-4 sm:gap-6 md:grid-cols-3 xl:grid-cols-4">
+              {visible.map((product: any) => {
+                const inCart = cart.some((e: any) => e.id === product.id);
+                return (
+                  <li key={product.id}>
+                    <article className="group flex h-full flex-col overflow-hidden rounded-[1.75rem] bg-white ring-1 ring-brand-100 transition-shadow duration-300 hover:shadow-soft">
+                      <NextLink href={`/shop/${product.id}`} className="relative block aspect-square overflow-hidden bg-mint">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={product.image}
+                          alt={formatName(product.name)}
+                          loading="lazy"
+                          className="h-full w-full object-contain p-5 mix-blend-multiply transition-transform duration-500 ease-out group-hover:scale-105 sm:p-8"
+                        />
+                        {product.category && (
+                          <span className="absolute left-3 top-3 rounded-full bg-white/90 px-2.5 py-1 text-[12px] font-semibold text-brand-800">
+                            {formatName(product.category)}
+                          </span>
+                        )}
+                      </NextLink>
+                      <div className="flex flex-1 flex-col p-4 sm:p-5">
+                        <NextLink href={`/shop/${product.id}`} className="line-clamp-2 py-1 text-[15px] font-semibold leading-snug text-brand-950 hover:text-brand-700 sm:text-[16px]">
+                          {formatName(product.name)}
+                        </NextLink>
+                        {product.dosage && <p className="mt-1 line-clamp-1 text-[13px] text-ink-soft">{product.dosage}</p>}
+                        <p className="mt-3 font-display text-xl font-bold text-brand-950">{formatGHS(product.price)}</p>
+                        <button
+                          onClick={() => addToCart(product)}
+                          disabled={inCart}
+                          className={`mt-4 inline-flex h-11 w-full items-center justify-center gap-2 rounded-full text-[14px] font-semibold transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] ${
+                            inCart ? "bg-brand-50 text-brand-700" : "bg-brand-600 text-white hover:bg-brand-700"
+                          }`}
+                        >
+                          {inCart ? (
+                            <>
+                              <FiCheck aria-hidden /> In your cart
+                            </>
+                          ) : (
+                            <>
+                              <FiShoppingBag aria-hidden /> Add to cart
+                            </>
+                          )}
+                        </button>
+                      </div>
+                    </article>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {!isLoading && !isError && totalPages > 1 && (
+          <PaginationControls page={current} totalPages={totalPages} query={search} />
+        )}
+      </section>
     </>
   );
 }

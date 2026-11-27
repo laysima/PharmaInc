@@ -1,44 +1,22 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  Flex,
-  Button,
-  Image,
-  Text,
-  IconButton,
-  Drawer,
-  DrawerBody,
-  DrawerFooter,
-  DrawerHeader,
-  DrawerOverlay,
-  DrawerContent,
-  DrawerCloseButton,
-  useDisclosure,
-  Checkbox,
-  Stack,
-  Box,
-  Link,
-  ListIcon,
-  List,
-  ListItem,
-  UnorderedList,
-  Icon,
-  Input,
-  InputGroup,
-  InputRightElement,
-  Divider,
-  useToast,
-  Spinner,
-  RadioGroup,
-  Radio,
-  Heading,
-  Progress,
-} from '@chakra-ui/react';
+import { Drawer, DrawerOverlay, DrawerContent, useDisclosure, useToast } from '@chakra-ui/react';
 import { HiOutlineChatBubbleLeftRight } from 'react-icons/hi2';
-import { MdCheckCircle } from 'react-icons/md';
-import { IoIosFemale, IoIosMale } from "react-icons/io";
+import { IoIosFemale, IoIosMale } from 'react-icons/io';
+import {
+  FiX,
+  FiArrowLeft,
+  FiArrowRight,
+  FiCheck,
+  FiAlertTriangle,
+  FiSend,
+  FiPhoneCall,
+  FiRotateCcw,
+} from 'react-icons/fi';
+import NextLink from 'next/link';
 import TermsOfService from './TermsOfService';
-import { FaCircleArrowUp } from 'react-icons/fa6';
 import { ParseInitialRequest, GetDiagnosis } from '../lib/api-client';
+import { btn, field } from './ui/kit';
+import LogoMark from './ui/LogoMark';
 
 interface Evidence {
   id: string;
@@ -63,6 +41,42 @@ interface ChatbotProps {
   showLaunchers?: boolean;
 }
 
+const stepTitles = ['Welcome', 'Before we start', 'About you', 'About you', 'Your symptoms', 'A few questions', 'Your result'];
+const symptomIdeas = ['Headache', 'Fever', 'Cough', 'Sore throat', 'Stomach ache', 'Tiredness'];
+
+function BotBubble({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="flex items-end gap-2">
+      <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-white ring-1 ring-brand-100">
+        <LogoMark className="h-4 w-4" />
+      </span>
+      <div className="max-w-[85%] rounded-2xl rounded-bl-md bg-mint px-4 py-3 text-[15px] leading-relaxed text-brand-950">
+        {children}
+      </div>
+    </div>
+  );
+}
+
+function UserBubble({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="ml-auto w-fit max-w-[85%] rounded-2xl rounded-br-md bg-brand-600 px-4 py-3 text-[15px] leading-relaxed text-white">
+      {children}
+    </div>
+  );
+}
+
+function Typing() {
+  return (
+    <BotBubble>
+      <span className="flex gap-1.5 py-1" aria-label="Assistant is thinking">
+        <span className="h-2 w-2 animate-pulse rounded-full bg-brand-400" />
+        <span className="h-2 w-2 animate-pulse rounded-full bg-brand-400 [animation-delay:150ms]" />
+        <span className="h-2 w-2 animate-pulse rounded-full bg-brand-400 [animation-delay:300ms]" />
+      </span>
+    </BotBubble>
+  );
+}
+
 const Chatbot = ({ autoOpen = false, showLaunchers = true }: ChatbotProps) => {
   const [age, setAge] = useState('');
   const [sex, setSex] = useState('');
@@ -77,15 +91,21 @@ const Chatbot = ({ autoOpen = false, showLaunchers = true }: ChatbotProps) => {
     termsOfService: false,
     privacyPolicy: false,
   });
-  
+
   const { isOpen, onOpen, onClose } = useDisclosure();
   const { isOpen: isModalOpen, onOpen: openModal, onClose: closeModal } = useDisclosure();
   const btnRef = useRef<HTMLButtonElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
   const toast = useToast();
 
   useEffect(() => {
     if (autoOpen) onOpen();
   }, [autoOpen, onOpen]);
+
+  // Keep the newest message in view during the interview.
+  useEffect(() => {
+    bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight, behavior: 'smooth' });
+  }, [chatHistory, loading, step]);
 
   function validateAge(age: string) {
     const ageInt = parseInt(age);
@@ -156,322 +176,380 @@ const Chatbot = ({ autoOpen = false, showLaunchers = true }: ChatbotProps) => {
     setLoading(false);
   };
 
-  const pages = [
-    {
-      content: (
-        <Box bg={'#edf2f3'}>
-          <Flex direction={'column'} pb={10}>
-            <Text pt={5} fontWeight={'500'} fontSize={'lg'}>
-              Get Quick and swift health care by implementing this chatbot!!!
-            </Text>
-          </Flex>
-          <Flex boxShadow='lg' p='7' bg={'white'} h={'70dvh'}>
-            <Flex direction={'column'}>
-              <Text fontSize={'30px'} fontWeight={'500'}>Check your symptoms</Text>
-              <Text pt={3}>
-                Take a short symptom assessment. The information you give is safe and won&apos;t be shared. Your results will include:
-              </Text>
-              <Box pt={6} >
-                About this tool
-                <List>
-                  <ListItem>
-                    <ListIcon as={MdCheckCircle} color='green.500' />Created and validated by doctors
-                  </ListItem>
-                  <ListItem>
-                    <ListIcon as={MdCheckCircle} color='green.500' />Clinically validated with patient cases
-                  </ListItem>
-                  <ListItem>
-                    <ListIcon as={MdCheckCircle} color='green.500' />Class I medical device in the EU
-                  </ListItem>
-                </List>
+  const restart = () => {
+    setAge('');
+    setSex('');
+    setSymptoms('');
+    setEvidence([]);
+    setQuestion(null);
+    setChatHistory([]);
+    setDiagnosis(null);
+    setStep(0);
+  };
 
-                <Text pt={7} color={'red'} fontSize={'20px'}>Disclaimer:</Text>
-                <Divider border={'1px solid red'}/>
-                <UnorderedList >
-                  <ListItem>
-                    The AI chatbot is for informational purposes only
-                  </ListItem>
-                  <ListItem>
-                    It does not replace professional medical advice
-                  </ListItem>
-                  <ListItem>
-                    Users should consult a qualified healthcare provider for any medical decisions
-                  </ListItem>
-                </UnorderedList>
-              </Box>
-            </Flex>
-            <Flex p={6} justify={'center'} align={'center'}>
-              <Image src="/ai.jpg" alt='reach' boxSize={'300px'} />
-            </Flex>
-          </Flex>
-        </Box>
-      ),
-    },
-    {
-      content: (
-        <Flex boxShadow='lg' p='7' bg={'white'} h={'80dvh'}>
-          <Flex direction={'column'}>
-            <Text fontWeight={300} fontSize={'30px'}>Terms of Service</Text>
-            <Text pt={4}>
-              Before using the symptom assessment, please accept the Terms of Service and Privacy Policy. Please note:
-            </Text>
-            <Flex direction={'column'} pt={4}>
-              <UnorderedList>
-                <ListItem pt={2}><strong>The result is not a diagnosis.</strong> It&apos;s only for your information and not a qualified medical opinion.</ListItem>
-                <ListItem pt={2}><strong>Do not use it in case of an emergency.</strong> Call your local emergency number right away when there&apos;s a health emergency.</ListItem>
-                <ListItem pt={2}><strong>Your data is safe.</strong> The information you give won&apos;t be shared or used to identify you.</ListItem>
-              </UnorderedList>
-            </Flex>
-            <Stack spacing={5} direction='column' pt={10}>
-              <Checkbox
-                size='lg'
-                colorScheme='green'
-                isChecked={termsAccepted.termsOfService}
-                onChange={(e) => setTermsAccepted(prev => ({ ...prev, termsOfService: e.target.checked }))}
-              >
-                I have read and accept the 
-             <Button onClick={() => {openModal()}} colorScheme='teal' variant='link'> Terms of Service</Button>
-                <TermsOfService  isOpen={isModalOpen} onClose={closeModal}/>
-              </Checkbox>
-              <Checkbox
-                size='lg'
-                colorScheme='green'
-                isChecked={termsAccepted.privacyPolicy}
-                onChange={(e) => setTermsAccepted(prev => ({ ...prev, privacyPolicy: e.target.checked }))}
-              >
-                I agree for my health information to be used for the interview.
-              </Checkbox>
-            </Stack>
-          </Flex>
-          <Flex p={6}>
-            <Image src="/policy.png" alt='reach' boxSize={'300px'} />
-          </Flex>
-        </Flex>
-      ),
-    },
-    {
-      content: (
-        <Box>
-          <Flex justify={'center'} align={'center'} p={10}>
-            <Text fontWeight={500} fontSize={'2xl'} mb={8}>Select your biological sex</Text>
-          </Flex>
+  const termsOk = termsAccepted.termsOfService && termsAccepted.privacyPolicy;
+  const ageOk = validateAge(age);
 
-            <Flex gap={6} p={10} justify={'center'} align={'center'}>
-                <Button 
-                   onClick={() => setSex('male')}
-                   bg={sex === 'male' ? 'blue.500' : 'gray.100'}
-                   color={sex === 'male' ? 'white' : 'gray.800'}
-                   _hover={{
-                    bg: sex === 'male' ? 'blue.600' : 'gray.200',
-                   }}
-                   size="lg"
-                   width="150px"
-                   height="150px"
-                   borderRadius="md"
-                   transition="all 0.3s"
-                >
-                    <Flex direction={'column'} justify={'center'} align={'center'}>
-                        <Icon fontSize={'50px'} as={IoIosMale} mb={2} />
-                        <Text fontWeight={400} fontSize={'lg'}>Male</Text>
-                    </Flex>
-                </Button>
+  // Each step must be complete before moving on.
+  const canContinue = [true, termsOk, Boolean(sex), ageOk, symptoms.trim() !== '', false, false][step];
 
-                <Button 
-                  onClick={() => setSex('female')}
-                  bg={sex === 'female' ? 'pink.500' : 'gray.100'}
-                  color={sex === 'female' ? 'white' : 'gray.800'}
-                  _hover={{
-                    bg: sex === 'female' ? 'pink.600' : 'gray.200',
-                  }}
-                  size="lg"
-                  width="150px"
-                  height="150px"
-                  borderRadius="md"
-                  transition="all 0.3s"
-                >
-                    <Flex direction={'column'} justify={'center'} align={'center'}>
-                        <Icon fontSize={'50px'} as={IoIosFemale} mb={2} />
-                        <Text fontWeight={400} fontSize={'lg'}>Female</Text>
-                    </Flex>
-                </Button>
-            </Flex>
-        </Box>
-      ),
-    },
+  const handleNext = () => {
+    if (!canContinue) return;
+    if (step === 4 && symptoms.trim() !== '') {
+      startDiagnosis();
+    }
+    setStep((prevStep) => Math.min(prevStep + 1, 6));
+  };
 
-    {
-        content: (
-        <Box maxW={'300px'}>
-         <Text pt={5} fontWeight={300} fontSize={'30px'}>How old are you?</Text>
-         <Text pt={10} pb={4} fontWeight={300} fontSize={'20px'}>Age must be between 18 and 120</Text>
-         <Input 
-          type='number' 
-          border={'1px solid black'} 
-          borderRadius={0} 
-          placeholder='Enter Age' 
-          size='md'
+  const handleBack = () => {
+    setStep((prevStep) => Math.max(prevStep - 1, 0));
+  };
+
+  const checkbox = (checked: boolean, onChange: (v: boolean) => void, label: React.ReactNode) => (
+    <label className={`flex cursor-pointer items-start gap-3 rounded-2xl p-4 ring-1 transition-colors ${checked ? 'bg-mint ring-brand-300' : 'bg-white ring-brand-100'}`}>
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="peer sr-only" />
+      <span
+        aria-hidden
+        className={`mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-lg border-2 transition-colors peer-focus-visible:ring-2 peer-focus-visible:ring-brand-500 ${
+          checked ? 'border-brand-600 bg-brand-600 text-white' : 'border-brand-200 bg-white'
+        }`}
+      >
+        {checked && <FiCheck strokeWidth={3} />}
+      </span>
+      <span className="text-[15px] leading-relaxed text-brand-950">{label}</span>
+    </label>
+  );
+
+  const pages: React.ReactNode[] = [
+    // 0 — Welcome
+    <div key="welcome">
+      <div className="relative overflow-hidden rounded-[2rem] bg-brand-900 p-6 text-white">
+        <div aria-hidden className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-lime/30" />
+        <span className="relative grid h-14 w-14 place-items-center rounded-2xl bg-lime text-2xl text-brand-950">
+          <HiOutlineChatBubbleLeftRight aria-hidden />
+        </span>
+        <h3 className="relative mt-5 font-display text-3xl font-bold leading-tight">Check your symptoms</h3>
+        <p className="relative mt-2 text-white/80">
+          Take a short symptom assessment. The information you give is safe and won&apos;t be shared.
+        </p>
+      </div>
+      <p className="mt-6 text-[14px] font-semibold uppercase tracking-wider text-ink-soft">About this tool</p>
+      <ul className="mt-3 space-y-2.5">
+        {['Created and validated by doctors', 'Clinically validated with patient cases', 'Class I medical device in the EU'].map((t) => (
+          <li key={t} className="flex items-center gap-3 text-[15px] text-brand-950">
+            <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-brand-600 text-[12px] text-white">
+              <FiCheck aria-hidden strokeWidth={3} />
+            </span>
+            {t}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6 flex gap-3 rounded-2xl bg-amber-50 p-4 text-[14px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
+        <FiAlertTriangle aria-hidden className="mt-0.5 shrink-0 text-lg text-amber-600" />
+        <p>
+          For information only — it does not replace professional medical advice. Always consult a qualified healthcare
+          provider for medical decisions.
+        </p>
+      </div>
+    </div>,
+
+    // 1 — Terms
+    <div key="terms">
+      <h3 className="font-display text-2xl font-bold text-brand-950">Before we start</h3>
+      <p className="mt-2 text-ink-soft">Please read and accept the following:</p>
+      <ul className="mt-5 space-y-3">
+        {[
+          ['The result is not a diagnosis.', "It's only for your information and not a qualified medical opinion."],
+          ['Do not use it in an emergency.', "Call your local emergency number right away when there's a health emergency."],
+          ['Your data is safe.', "The information you give won't be shared or used to identify you."],
+        ].map(([title, text]) => (
+          <li key={title} className="rounded-2xl bg-mint p-4 text-[15px] leading-relaxed text-ink-soft">
+            <strong className="text-brand-950">{title}</strong> {text}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-6 space-y-3">
+        {checkbox(
+          termsAccepted.termsOfService,
+          (v) => setTermsAccepted((prev) => ({ ...prev, termsOfService: v })),
+          <>
+            I have read and accept the{' '}
+            <button type="button" onClick={openModal} className="font-semibold text-brand-700 underline">
+              Terms of Service
+            </button>
+          </>
+        )}
+        {checkbox(
+          termsAccepted.privacyPolicy,
+          (v) => setTermsAccepted((prev) => ({ ...prev, privacyPolicy: v })),
+          'I agree for my health information to be used for the interview.'
+        )}
+      </div>
+      <TermsOfService isOpen={isModalOpen} onClose={closeModal} />
+    </div>,
+
+    // 2 — Sex
+    <div key="sex">
+      <BotBubble>What is your biological sex?</BotBubble>
+      <div className="mt-6 grid grid-cols-2 gap-3" role="group" aria-label="Biological sex">
+        {[
+          { value: 'male', label: 'Male', icon: IoIosMale },
+          { value: 'female', label: 'Female', icon: IoIosFemale },
+        ].map((o) => {
+          const active = sex === o.value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              onClick={() => setSex(o.value)}
+              aria-pressed={active}
+              className={`flex aspect-square flex-col items-center justify-center gap-3 rounded-[1.75rem] ring-2 transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] ${
+                active ? 'bg-brand-600 text-white ring-brand-600' : 'bg-mint text-brand-950 ring-transparent hover:ring-brand-200'
+              }`}
+            >
+              <o.icon aria-hidden className="text-5xl" />
+              <span className="text-lg font-semibold">{o.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>,
+
+    // 3 — Age
+    <div key="age">
+      <BotBubble>How old are you?</BotBubble>
+      <div className="mt-6">
+        <label htmlFor="bot-age" className={field.label}>
+          Your age
+        </label>
+        <input
+          id="bot-age"
+          type="number"
+          inputMode="numeric"
+          min={18}
+          max={120}
+          placeholder="e.g. 34"
           value={age}
           onChange={(e) => setAge(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && handleNext()}
+          aria-describedby="bot-age-help"
+          aria-invalid={age !== '' && !ageOk}
+          className={`${field.input} text-lg`}
         />
+        <p id="bot-age-help" className={age !== '' && !ageOk ? field.error : field.help}>
+          {age !== '' && !ageOk ? 'Please enter an age between 18 and 120.' : 'This tool is for adults aged 18 to 120.'}
+        </p>
+      </div>
+    </div>,
 
-        </Box>),
-    }, 
-    {
-      content: (
-        <Box>
-          <Flex justify={'center'} align={'center'} direction={'column'}>
-            <Text fontWeight={300} fontSize={'30px'}>How are you feeling today?</Text>
-            <Image pt={7} src="/chatbot-removed.png" alt='reach' boxSize={'300px'} />
-          </Flex>
+    // 4 — Symptoms
+    <div key="symptoms">
+      <BotBubble>How are you feeling today? Describe your symptoms in your own words.</BotBubble>
+      <div className="mt-6">
+        <label htmlFor="bot-symptoms" className="sr-only">
+          Describe your symptoms
+        </label>
+        <div className="rounded-3xl bg-mint p-2 ring-1 ring-brand-100 focus-within:ring-2 focus-within:ring-brand-500">
+          <textarea
+            id="bot-symptoms"
+            rows={4}
+            value={symptoms}
+            onChange={(e) => setSymptoms(e.target.value)}
+            placeholder="e.g. I've had a headache and a mild fever since yesterday"
+            className="w-full resize-none bg-transparent px-3 py-2 text-ink placeholder:text-ink-soft/70 focus:outline-none"
+          />
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={handleNext}
+              disabled={!symptoms.trim()}
+              aria-label="Send symptoms"
+              className="grid h-11 w-11 place-items-center rounded-full bg-brand-600 text-white transition-[transform,background-color] duration-150 ease-out hover:bg-brand-700 active:scale-[0.95] disabled:opacity-40"
+            >
+              <FiSend aria-hidden />
+            </button>
+          </div>
+        </div>
+        <p className="mt-5 text-[14px] text-ink-soft">Or tap to add:</p>
+        <div className="mt-2 flex flex-wrap gap-2">
+          {symptomIdeas.map((s) => (
+            <button
+              key={s}
+              type="button"
+              onClick={() => setSymptoms((prev) => (prev.trim() ? `${prev.trim()}, ${s.toLowerCase()}` : s))}
+              className="h-10 rounded-full bg-white px-4 text-[14px] font-medium text-brand-800 ring-1 ring-brand-100 transition-colors hover:bg-brand-50"
+            >
+              + {s}
+            </button>
+          ))}
+        </div>
+      </div>
+    </div>,
 
-          <Flex direction={'column'} pt={5} justify={'center'} align={'center'}>
-            <InputGroup>
-              <Input 
-                value={symptoms}
-                onChange={(e) => setSymptoms(e.target.value)}
-                placeholder="Describe your symptoms"
-              />
-              <InputRightElement>
-                <IconButton 
-                  onClick={startDiagnosis} 
-                  colorScheme={symptoms.trim() ? 'grey' : 'gray'} 
-                  color={symptoms.trim() ? 'black' : 'gray.300'} 
-                  aria-label='arrow up' 
-                  icon={<FaCircleArrowUp/>}
-                  isDisabled={!symptoms.trim()}
-                />
-              </InputRightElement>
-            </InputGroup>         
-          </Flex>
-          {loading && <Spinner mt={5} />}
-        </Box>
-      )
-    },
-    
-    {
-      content: (
-        <Box>
-          <Text fontWeight={300} fontSize={'30px'}>INTERVIEW</Text>
-          <Box p={5}>
-            <Text><strong>Question</strong>: {question?.text}</Text>
-            {question?.items.map((item) => (
-              <Flex key={item.id} p={5} justifyContent={'space-between'} mt={10} border={'1px solid grey'} borderRadius={10}>
-                <Text>{item.name}</Text>
-                <RadioGroup onChange={(value) => handleAnswer(item.id, value)}>
-                  <Stack direction='row'>
-                    {item.choices.map((choice) => (
-                      <Radio key={choice.id} value={choice.id}>
-                        {choice.label}
-                      </Radio>
-                    ))}
-                  </Stack>
-                </RadioGroup>
-              </Flex>
+    // 5 — Interview
+    <div key="interview" className="space-y-4">
+      <UserBubble>{symptoms}</UserBubble>
+      {/* The current question is drawn below with its answer buttons, so leave it out of the transcript. */}
+      {(question && !loading && chatHistory[chatHistory.length - 1]?.startsWith('Bot: ') ? chatHistory.slice(0, -1) : chatHistory).map((line, i) =>
+        line.startsWith('You: ') ? (
+          <UserBubble key={i}>{line.replace(/^You: .* - /, '')}</UserBubble>
+        ) : (
+          <BotBubble key={i}>{line.replace('Bot: ', '')}</BotBubble>
+        )
+      )}
+      {question && !loading && (
+        <>
+          <BotBubble>{question.text}</BotBubble>
+          <div className="space-y-3 pl-10">
+            {question.items.map((item) => (
+              <div key={item.id} className="rounded-2xl bg-white p-4 ring-1 ring-brand-100">
+                {question.items.length > 1 && <p className="mb-3 font-semibold text-brand-950">{item.name}</p>}
+                <div className="flex flex-wrap gap-2">
+                  {item.choices.map((choice) => (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      onClick={() => handleAnswer(item.id, choice.id)}
+                      className="h-11 rounded-full bg-mint px-5 text-[15px] font-semibold text-brand-800 transition-[transform,background-color] duration-150 ease-out hover:bg-brand-600 hover:text-white active:scale-[0.97]"
+                    >
+                      {choice.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
             ))}
-          </Box>
-          {loading && <Spinner mt={5} />}
-        </Box>
-      )
-    },
-    {
-      content: (
-        <Box mt={4}>
-          <Heading as="h2" size="md" mb={2}>Diagnosis Result</Heading>
-          <Text>{diagnosis}</Text>
-          <Text mt={2} fontStyle="italic" fontSize="sm">
-            Disclaimer: This is not a substitute for professional medical advice. Please consult with a healthcare provider for an accurate diagnosis and appropriate treatment.
-          </Text>
-        </Box>
-      )
-    }
+          </div>
+        </>
+      )}
+      {loading && <Typing />}
+      {!loading && !question && (
+        <>
+          <BotBubble>Sorry — I couldn&apos;t check your symptoms just now. Please try again in a moment.</BotBubble>
+          <div className="flex flex-wrap gap-2 pl-10">
+            <button type="button" onClick={startDiagnosis} className={btn.primary}>
+              <FiRotateCcw aria-hidden /> Try again
+            </button>
+            <button type="button" onClick={() => setStep(4)} className={btn.outline}>
+              Edit symptoms
+            </button>
+          </div>
+        </>
+      )}
+    </div>,
+
+    // 6 — Result
+    <div key="result">
+      <div className="rounded-[2rem] bg-mint p-6">
+        <span className="eyebrow bg-white">Your result</span>
+        <p className="mt-4 font-display text-2xl font-bold leading-snug text-brand-950">{diagnosis}</p>
+      </div>
+      <div className="mt-4 flex gap-3 rounded-2xl bg-amber-50 p-4 text-[14px] leading-relaxed text-amber-900 ring-1 ring-amber-200">
+        <FiAlertTriangle aria-hidden className="mt-0.5 shrink-0 text-lg text-amber-600" />
+        <p>
+          This is not a substitute for professional medical advice. Please consult a healthcare provider for an accurate
+          diagnosis and appropriate treatment.
+        </p>
+      </div>
+      <div className="mt-6 grid gap-3">
+        <NextLink href="/contact" onClick={onClose} className={`${btn.primary} h-14 text-[16px]`}>
+          <FiPhoneCall aria-hidden /> Talk to a pharmacist
+        </NextLink>
+        <NextLink href="/shop" onClick={onClose} className={`${btn.outline} h-14 text-[16px]`}>
+          Browse the pharmacy
+        </NextLink>
+        <button type="button" onClick={restart} className="flex h-11 items-center justify-center gap-2 text-[15px] font-semibold text-brand-700">
+          <FiRotateCcw aria-hidden /> Start a new check
+        </button>
+      </div>
+    </div>,
   ];
 
   const totalSteps = pages.length;
   const progressPercentage = ((step + 1) / totalSteps) * 100;
-
-  const handleNext = () => {
-    if (step === 1 && (!termsAccepted.termsOfService || !termsAccepted.privacyPolicy)) {
-      alert('Please accept all checkboxes before proceeding.');
-      return;
-    }
-    if (step === 4 && symptoms.trim() !== '') {
-      startDiagnosis();
-    }
-    setStep(prevStep => Math.min(prevStep + 1, pages.length - 1));
-  };
-
-  const handleBack = () => {
-    setStep(prevStep => Math.max(prevStep - 1, 0));
-  };
+  const showNav = step <= 3;
 
   return (
     <>
       {showLaunchers && (
-        <>
-          <Button ref={btnRef} onClick={onOpen} colorScheme="blue" variant="outline" borderRadius={5}>
-            Chat With A HealthCare Bot
-          </Button>
-          <Flex position="fixed" bottom="80px" right="20px" zIndex="50">
-            <IconButton
-              aria-label="Open Chatbot"
-              icon={<HiOutlineChatBubbleLeftRight />}
-              ref={btnRef}
-              colorScheme='blue'
-              outline={'white'}
-              onClick={onOpen}
-              borderRadius={"50%"}
-              size={"lg"}
-            />
-          </Flex>
-        </>
-      )}
-        <Drawer
-          size={'lg'}
-          isOpen={isOpen}
-          placement='right'
-          onClose={onClose}
-          finalFocusRef={btnRef}
+        <button
+          ref={btnRef}
+          onClick={onOpen}
+          aria-label="Open health assistant"
+          className="fixed bottom-5 right-5 z-50 grid h-14 w-14 place-items-center rounded-full bg-brand-600 text-2xl text-white shadow-float"
         >
-          <DrawerOverlay />
-          <DrawerContent bg={'#edf2f3'}>
-            <DrawerCloseButton />
-            <DrawerHeader bg={'blue.100'}>
-              AI Heath Assistant
-              <Progress 
-                value={progressPercentage} 
-                size="sm" 
-                colorScheme="blue" 
-                mt={2}
-              />
-            </DrawerHeader>
-            <DrawerBody>
-              <Box>{pages[step].content}</Box>
-            </DrawerBody>
-            <DrawerFooter>
-              <Link mr={10} href='https://infermedica.com/' isExternal>
-                Powered by 2024 Infermedica
-              </Link>
-              <Button variant="outline" mr={3} onClick={onClose}>
-                Cancel
-              </Button>
-              <Button
-                colorScheme="blue"
-                onClick={handleBack}
-                isDisabled={step === 0}
+          <HiOutlineChatBubbleLeftRight aria-hidden />
+        </button>
+      )}
+      <Drawer size="md" isOpen={isOpen} placement="right" onClose={onClose} finalFocusRef={btnRef}>
+        <DrawerOverlay bg="rgba(5,35,26,0.45)" />
+        <DrawerContent>
+          <div className="flex h-full flex-col bg-white">
+            {/* Header */}
+            <div className="bg-brand-900 px-5 pb-5 pt-[calc(1.25rem+env(safe-area-inset-top))] text-white sm:px-6">
+              <div className="flex items-center gap-3">
+                <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white">
+                  <LogoMark className="h-6 w-6" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="font-display text-lg font-bold leading-tight">AI health assistant</p>
+                  <p className="text-[13px] text-white/70">
+                    Step {step + 1} of {totalSteps} · {stepTitles[step]}
+                  </p>
+                </div>
+                <button
+                  onClick={onClose}
+                  aria-label="Close assistant"
+                  className="grid h-11 w-11 shrink-0 place-items-center rounded-full text-xl text-white/85 transition-colors hover:bg-white/10"
+                >
+                  <FiX aria-hidden />
+                </button>
+              </div>
+              <div
+                className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/15"
+                role="progressbar"
+                aria-valuenow={Math.round(progressPercentage)}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-label="Assessment progress"
               >
-                Back
-              </Button>
-              <Button
-                colorScheme="blue"
-                onClick={handleNext}
-                ml={3}
-                isDisabled={step >= 5 || (step === 4 && symptoms.trim() === '')}
-              >
-                Next
-              </Button>
-            </DrawerFooter>
-          </DrawerContent>
-        </Drawer>
+                <div className="h-full rounded-full bg-lime transition-[width] duration-300 ease-out" style={{ width: `${progressPercentage}%` }} />
+              </div>
+            </div>
+
+            {/* Body */}
+            <div ref={bodyRef} className="flex-1 overflow-y-auto overscroll-contain px-5 py-6 sm:px-6" aria-live="polite">
+              {pages[step]}
+            </div>
+
+            {/* Footer */}
+            <div className="border-t border-brand-100 px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 sm:px-6">
+              {showNav && (
+                <div className="flex gap-3">
+                  {step > 0 && (
+                    <button type="button" onClick={handleBack} className={`${btn.outline} flex-1`}>
+                      <FiArrowLeft aria-hidden /> Back
+                    </button>
+                  )}
+                  <button type="button" onClick={handleNext} disabled={!canContinue} className={`${btn.primary} flex-[2]`}>
+                    {step === 0 ? 'Start' : 'Continue'} <FiArrowRight aria-hidden />
+                  </button>
+                </div>
+              )}
+              {step === 4 && (
+                <button type="button" onClick={handleBack} className="flex h-11 items-center gap-2 text-[15px] font-semibold text-brand-700">
+                  <FiArrowLeft aria-hidden /> Back
+                </button>
+              )}
+              <p className="mt-3 text-center text-[12px] text-ink-soft">
+                Powered by{' '}
+                <a href="https://infermedica.com/" target="_blank" rel="noreferrer" className="underline">
+                  Infermedica
+                </a>
+              </p>
+            </div>
+          </div>
+        </DrawerContent>
+      </Drawer>
     </>
   );
 };
